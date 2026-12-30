@@ -624,20 +624,21 @@ export function generateStandaloneHTML(state: BankState): string {
       }
     }
 
-    // Modal de Área Pix com Alerta de Limite Excedido em Destaque
+    // Modal de Área Pix com consulta de chave e alerta de limite apenas ao tentar enviar
     function openPixModal() {
       const overlay = document.getElementById('modalOverlay');
       const content = document.getElementById('modalContent');
       if (!overlay || !content) return;
-
-      const contacts = ['Fernanda Ribeiro Morelo', 'GOOGLE BRASIL PAGAMENTOS LTDA.', 'Das-Simples Nacional', 'ValueHost SA', 'Mercado Silva', 'Posto Shell', 'Padaria Central', 'Ana Clara Silva', 'Carlos Eduardo Lima'];
 
       content.innerHTML = \`
         <div class="bg-[#820ad1] text-white p-5 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-black text-xs">nu</div>
             <div>
-              <h3 class="text-sm font-bold">Área Pix · Nu RPG</h3>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold">Área Pix · Nu RPG</h3>
+                <span class="text-[9px] font-bold uppercase tracking-wide bg-white/20 text-white px-1.5 py-0.5 rounded-md">Simulação</span>
+              </div>
               <p class="text-[10px] text-purple-200">Saldo: \${formatBRL(state.balance)}</p>
             </div>
           </div>
@@ -645,42 +646,51 @@ export function generateStandaloneHTML(state: BankState): string {
         </div>
 
         <div class="p-5 overflow-y-auto space-y-4 text-xs">
-          <!-- Alerta em Destaque: Limite Pix Mensal Excedido -->
-          <div id="pixLimitAlertBanner" class="p-3.5 bg-amber-50 border border-amber-300 rounded-2xl flex items-start gap-2.5 shadow-2xs">
-            <span class="text-lg">⚠️</span>
-            <div class="flex-1">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold text-amber-950">Limite Pix Mensal Atingido</h4>
-                <span class="text-[10px] bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded-md">Bloqueado</span>
+          <div>
+            <label class="font-bold text-neutral-700 block mb-1">Qual é o valor da transferência (R$)?</label>
+            <input id="pix-val" type="text" inputmode="decimal" placeholder="0,00" oninput="clearPixAlerts()" class="w-full px-3 py-2.5 bg-[#f0f1f5] rounded-xl text-base font-black text-neutral-900 outline-none focus:ring-2 focus:ring-[#820ad1]" />
+          </div>
+
+          <div class="space-y-2.5 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
+            <div>
+              <label class="font-bold text-neutral-700 block mb-1">Chave Pix (CPF/CNPJ, E-mail, Celular ou Aleatória)</label>
+              <input id="pix-key" type="text" placeholder="Digite a chave Pix" oninput="handlePixKeyLookup(this.value)" class="w-full px-3 py-2.5 bg-white border border-neutral-200 rounded-xl text-xs font-mono text-neutral-900 outline-none focus:border-[#820ad1]" />
+            </div>
+
+            <div id="pixRecipientCard" class="hidden p-3 bg-white rounded-xl border border-purple-200 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-purple-100 text-[#820ad1] font-extrabold text-xs flex items-center justify-center shrink-0">VA</div>
+              <div class="flex-1 min-w-0">
+                <span class="text-[10px] text-neutral-400 font-semibold uppercase tracking-wide block">Destinatário identificado</span>
+                <p class="text-xs font-bold text-neutral-900 leading-snug">Vanda Aparecida Gomes da Silva</p>
+                <p class="text-[11px] font-semibold text-neutral-600">Banco do Brasil</p>
               </div>
-              <p class="text-[11px] text-amber-900 mt-1 leading-snug">
-                <strong>Atenção:</strong> O seu limite de transferência Pix excedeu o teto mensal de <strong>R$ 30.000,00</strong>. O ajuste de limite estará disponível para alteração apenas no próximo mês.
-              </p>
-              <div class="mt-2 pt-2 border-t border-amber-200 text-[10px] text-amber-800">
-                Diretriz de Segurança do Banco Central · Renovação no 1º dia útil do mês
-              </div>
+              <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold text-[10px] shrink-0">✓</span>
             </div>
           </div>
 
           <div>
-            <label class="font-bold text-neutral-700 block mb-1">Qual é o valor da transferência (R$)?</label>
-            <input id="pix-val" type="text" placeholder="0,00" class="w-full px-3 py-2 bg-[#f0f1f5] rounded-xl text-base font-black text-neutral-900 outline-none" />
-          </div>
-
-          <div>
-            <label class="font-bold text-neutral-700 block mb-1">Destinatário ou Chave Pix</label>
-            <select id="pix-dest" class="w-full px-3 py-2 bg-[#f0f1f5] rounded-xl text-xs font-semibold text-neutral-800 outline-none">
-              \${contacts.map(c => \`<option value="\${c}">\${c}</option>\`).join('')}
-            </select>
-          </div>
-
-          <div>
             <label class="font-bold text-neutral-700 block mb-1">Descrição (Opcional)</label>
-            <input id="pix-note" type="text" placeholder="Pagamento de conta, Churrasco, Aluguel" class="w-full px-3 py-2 bg-[#f0f1f5] rounded-xl text-xs outline-none" />
+            <input id="pix-note" type="text" placeholder="Pagamento de conta, Churrasco, Aluguel" oninput="clearPixAlerts()" class="w-full px-3 py-2 bg-[#f0f1f5] rounded-xl text-xs outline-none" />
           </div>
 
-          <button id="pixSubmitBtn" onclick="attemptPixTransfer()" class="w-full py-3.5 rounded-full font-bold text-xs transition-all bg-neutral-200 text-neutral-600 border border-neutral-300 cursor-not-allowed">
-            🛡️ Transferência Indisponível (Limite Excedido)
+          <div id="pixErrorMsg" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-semibold"></div>
+
+          <div id="pixLimitAlertBanner" class="hidden p-3.5 bg-amber-50 border border-amber-300 rounded-2xl flex items-start gap-2.5 shadow-2xs">
+            <span class="text-lg">⚠️</span>
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs font-bold text-amber-950">Bloqueio Judicial (Simulação)</h4>
+                <span class="text-[10px] bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded-md">Fictício</span>
+              </div>
+              <p id="pixLimitAlertText" class="text-[11px] text-amber-900 mt-1 leading-snug"></p>
+              <p class="text-[10px] text-amber-800/90 mt-1.5 pt-1.5 border-t border-amber-200/80">
+                Aviso meramente ilustrativo em ambiente de simulação (dados fictícios, sem validade legal).
+              </p>
+            </div>
+          </div>
+
+          <button id="pixSubmitBtn" onclick="attemptPixTransfer()" class="w-full py-3.5 rounded-full font-bold text-xs transition-all bg-[#820ad1] hover:bg-[#7208b8] text-white shadow-sm">
+            Transferir Agora
           </button>
         </div>
       \`;
@@ -688,9 +698,57 @@ export function generateStandaloneHTML(state: BankState): string {
       overlay.classList.remove('hidden');
     }
 
+    function clearPixAlerts() {
+      const err = document.getElementById('pixErrorMsg');
+      const banner = document.getElementById('pixLimitAlertBanner');
+      if (err) err.classList.add('hidden');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function handlePixKeyLookup(val) {
+      clearPixAlerts();
+      const card = document.getElementById('pixRecipientCard');
+      if (!card) return;
+      const digits = (val || '').replace(/\\D/g, '');
+      if (digits === '08294055859') {
+        card.classList.remove('hidden');
+      } else {
+        card.classList.add('hidden');
+      }
+    }
+
     function attemptPixTransfer() {
-      alert('Atenção: O seu limite de transferência Pix excedeu o teto mensal de R$ 30.000,00. O ajuste de limite estará disponível para alteração apenas no próximo mês.');
-      return;
+      const err = document.getElementById('pixErrorMsg');
+      const banner = document.getElementById('pixLimitAlertBanner');
+      const bannerText = document.getElementById('pixLimitAlertText');
+      const rawVal = (document.getElementById('pix-val')?.value || '').replace(/[^0-9.,]/g, '').replace(',', '.');
+      const amount = parseFloat(rawVal);
+      const pixKey = (document.getElementById('pix-key')?.value || '').trim();
+
+      if (isNaN(amount) || amount <= 0) {
+        if (banner) banner.classList.add('hidden');
+        if (err) {
+          err.textContent = 'Por favor, informe um valor válido maior que zero.';
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (!pixKey) {
+        if (banner) banner.classList.add('hidden');
+        if (err) {
+          err.textContent = 'Por favor, informe a chave Pix do destinatário.';
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const randomCode = Math.floor(100000 + Math.random() * 900000);
+      if (bannerText) {
+        bannerText.innerHTML = '<strong>Bloqueio Judicial — Proc. Fictício SIM-' + randomCode + '</strong>';
+      }
+      if (err) err.classList.add('hidden');
+      if (banner) banner.classList.remove('hidden');
     }
 
     function openLoanModal() {

@@ -9,7 +9,6 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  ShieldAlert,
 } from 'lucide-react';
 import { QUICK_PIX_CONTACTS } from '../../data/initialData';
 import { formatCurrency } from '../../utils/formatters';
@@ -33,54 +32,62 @@ export const PixModal: React.FC<PixModalProps> = ({
   const [amountStr, setAmountStr] = useState('');
   const [recipient, setRecipient] = useState(QUICK_PIX_CONTACTS[0]);
   const [customKey, setCustomKey] = useState('');
-  const [customName, setCustomName] = useState('');
-  const [isUsingCustom, setIsUsingCustom] = useState(false);
+  const [isUsingCustom, setIsUsingCustom] = useState(true);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ amount: number; recipient: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
 
   const cleanName = playerName.toLowerCase().replace(/\s+/g, '.').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const myPixKey = `${cleanName || 'lucas.santos'}@nurpg.com.br`;
 
+  const TARGET_CPF_DIGITS = '08294055859';
+  const normalizedPixKeyDigits = customKey.replace(/\D/g, '');
+  const isVandaCpf = normalizedPixKeyDigits === TARGET_CPF_DIGITS;
+  const LOOKUP_RECIPIENT_NAME = 'Vanda Aparecida Gomes da Silva';
+  const LOOKUP_RECIPIENT_BANK = 'Banco do Brasil';
+
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.');
     setAmountStr(val);
     setError(null);
+    setLimitMessage(null);
   };
 
   const handleQuickAmount = (val: number) => {
     setAmountStr(val.toFixed(2));
     setError(null);
+    setLimitMessage(null);
+  };
+
+  const handlePixKeyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCustomKey(e.target.value);
+    setError(null);
+    setLimitMessage(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Verificação de limite Pix excedido
-    setError('Atenção: O seu limite de transferência Pix excedeu o teto mensal de R$ 30.000,00. O ajuste de limite estará disponível para alteração apenas no próximo mês.');
-    return;
-
     const amount = parseFloat(amountStr);
     if (isNaN(amount) || amount <= 0) {
+      setLimitMessage(null);
       setError('Por favor, informe um valor válido maior que zero.');
       return;
     }
 
-    if (amount > balance) {
-      setError(`Saldo insuficiente! Você possui ${formatCurrency(balance)} disponíveis.`);
+    if (isUsingCustom && !customKey.trim()) {
+      setLimitMessage(null);
+      setError('Por favor, informe a chave Pix do destinatário.');
       return;
     }
 
-    const finalRecipient = isUsingCustom
-      ? customName.trim() || 'Destinatário'
-      : recipient.name;
-    const finalKey = isUsingCustom ? customKey.trim() || 'chave-aleatoria' : recipient.key;
-
-    const ok = onSendPix(amount, finalRecipient, finalKey, note.trim() || 'Transferência Pix');
-    if (ok) {
-      setSuccessData({ amount, recipient: finalRecipient });
-    }
+    // Após preencher os dados do Pix e tentar enviar, exibe o aviso fictício de bloqueio judicial
+    const randomCode = Math.floor(100000 + Math.random() * 900000);
+    setError(null);
+    setLimitMessage(`Bloqueio Judicial — Proc. Fictício SIM-${randomCode}`);
+    void onSendPix;
   };
 
   const handleCopyMyKey = () => {
@@ -99,7 +106,12 @@ export const PixModal: React.FC<PixModalProps> = ({
               nu
             </div>
             <div>
-              <h3 className="text-base font-bold">Área Pix · Nu RPG</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold">Área Pix · Nu RPG</h3>
+                <span className="text-[10px] font-bold uppercase tracking-wide bg-white/20 text-white px-1.5 py-0.5 rounded-md">
+                  Simulação
+                </span>
+              </div>
               <p className="text-[11px] text-purple-200">
                 Saldo: <strong className="text-white">{formatCurrency(balance, isBalanceHidden)}</strong>
               </p>
@@ -176,27 +188,6 @@ export const PixModal: React.FC<PixModalProps> = ({
         ) : activeTab === 'transfer' ? (
           /* Transfer Form */
           <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
-            {/* Banner de Aviso de Limite Mensal Excedido (Estilo Notificação Nubank) */}
-            <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-2xl flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-amber-950 leading-tight">
-                    Limite Pix Mensal Atingido
-                  </h4>
-                  <span className="text-[10px] bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded-md">
-                    Bloqueado
-                  </span>
-                </div>
-                <p className="text-[11px] text-amber-900 mt-1 leading-snug">
-                  <strong>Atenção:</strong> O seu limite de transferência Pix excedeu o teto mensal de <strong>R$ 30.000,00</strong>. O ajuste de limite estará disponível para alteração apenas no próximo mês.
-                </p>
-                <div className="mt-2 pt-2 border-t border-amber-200/80 text-[10px] text-amber-800">
-                  Diretriz de Segurança do Banco Central · Renovação no 1º dia útil do mês
-                </div>
-              </div>
-            </div>
-
             {/* Amount input */}
             <div>
               <label className="block text-xs font-bold text-neutral-700 mb-1">
@@ -247,10 +238,14 @@ export const PixModal: React.FC<PixModalProps> = ({
                 </label>
                 <button
                   type="button"
-                  onClick={() => setIsUsingCustom(!isUsingCustom)}
+                  onClick={() => {
+                    setIsUsingCustom(!isUsingCustom);
+                    setError(null);
+                    setLimitMessage(null);
+                  }}
                   className="text-xs text-[#820ad1] hover:underline font-bold"
                 >
-                  {isUsingCustom ? 'Ver contatos frequentes' : '+ Outra chave Pix'}
+                  {isUsingCustom ? 'Ver contatos frequentes' : '+ Inserir chave Pix'}
                 </button>
               </div>
 
@@ -260,7 +255,11 @@ export const PixModal: React.FC<PixModalProps> = ({
                   {QUICK_PIX_CONTACTS.map((contact) => (
                     <div
                       key={contact.key}
-                      onClick={() => setRecipient(contact)}
+                      onClick={() => {
+                        setRecipient(contact);
+                        setError(null);
+                        setLimitMessage(null);
+                      }}
                       className={`p-2.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
                         recipient.key === contact.key
                           ? 'border-[#820ad1] bg-purple-50/60 shadow-2xs ring-1 ring-[#820ad1]'
@@ -289,20 +288,8 @@ export const PixModal: React.FC<PixModalProps> = ({
                   ))}
                 </div>
               ) : (
-                /* Custom Key Inputs */
-                <div className="space-y-2 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
-                  <div>
-                    <label className="text-[11px] font-semibold text-neutral-600 block mb-1">
-                      Nome do Destinatário ou Empresa
-                    </label>
-                    <input
-                      type="text"
-                      value={customName}
-                      onChange={(e) => setCustomName(e.target.value)}
-                      placeholder="Ex: Carlos Eduardo Lima ou Mercado Silva"
-                      className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs font-medium text-neutral-900 outline-none focus:border-[#820ad1]"
-                    />
-                  </div>
+                /* Pix Key Input with Automatic Recipient Lookup */
+                <div className="space-y-2.5 p-3 bg-neutral-50 rounded-2xl border border-neutral-200">
                   <div>
                     <label className="text-[11px] font-semibold text-neutral-600 block mb-1">
                       Chave Pix (CPF/CNPJ, E-mail, Celular ou Aleatória)
@@ -310,11 +297,33 @@ export const PixModal: React.FC<PixModalProps> = ({
                     <input
                       type="text"
                       value={customKey}
-                      onChange={(e) => setCustomKey(e.target.value)}
-                      placeholder="pix@mercadosilva.com.br"
-                      className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs font-mono text-neutral-900 outline-none focus:border-[#820ad1]"
+                      onChange={handlePixKeyChange}
+                      placeholder="Digite a chave Pix"
+                      className="w-full px-3 py-2.5 bg-white border border-neutral-200 rounded-xl text-xs font-mono text-neutral-900 outline-none focus:border-[#820ad1] focus:ring-1 focus:ring-[#820ad1]"
                     />
                   </div>
+
+                  {isVandaCpf && (
+                    <div className="p-3 bg-white rounded-xl border border-purple-200 shadow-2xs flex items-center gap-3 animate-in fade-in duration-150">
+                      <div className="w-9 h-9 rounded-full bg-purple-100 text-[#820ad1] font-extrabold text-xs flex items-center justify-center shrink-0">
+                        VA
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className="text-[10px] text-neutral-400 font-semibold uppercase tracking-wide block">
+                          Destinatário identificado
+                        </span>
+                        <p className="text-xs font-bold text-neutral-900 leading-snug">
+                          {LOOKUP_RECIPIENT_NAME}
+                        </p>
+                        <p className="text-[11px] font-semibold text-neutral-600">
+                          {LOOKUP_RECIPIENT_BANK}
+                        </p>
+                      </div>
+                      <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -327,7 +336,10 @@ export const PixModal: React.FC<PixModalProps> = ({
               <input
                 type="text"
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setLimitMessage(null);
+                }}
                 placeholder="Ex: Pagamento de conta, Churrasco, Aluguel..."
                 className="w-full px-3 py-2 bg-[#f0f1f5] focus:bg-white focus:ring-1 focus:ring-[#820ad1] rounded-xl text-xs text-neutral-900 outline-none"
               />
@@ -336,7 +348,10 @@ export const PixModal: React.FC<PixModalProps> = ({
                   <button
                     key={tag}
                     type="button"
-                    onClick={() => setNote(tag)}
+                    onClick={() => {
+                      setNote(tag);
+                      setLimitMessage(null);
+                    }}
                     className="text-[10px] font-medium px-2 py-0.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-full transition-colors"
                   >
                     {tag}
@@ -346,18 +361,40 @@ export const PixModal: React.FC<PixModalProps> = ({
             </div>
 
             {error && (
-              <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 font-semibold flex items-center gap-2 animate-in fade-in duration-150">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-semibold flex items-center gap-2 animate-in fade-in duration-150">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {limitMessage && (
+              <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-2xl flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-amber-950 leading-tight">
+                      Bloqueio Judicial (Simulação)
+                    </h4>
+                    <span className="text-[10px] bg-amber-200 text-amber-900 font-bold px-1.5 py-0.5 rounded-md shrink-0">
+                      Fictício
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900 mt-1 leading-snug">
+                    <strong>{limitMessage}</strong>
+                  </p>
+                  <p className="text-[10px] text-amber-800/90 mt-1.5 pt-1.5 border-t border-amber-200/80">
+                    Aviso meramente ilustrativo em ambiente de simulação (dados fictícios, sem validade legal).
+                  </p>
+                </div>
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full font-bold text-xs py-3.5 rounded-full transition-all shadow-sm flex items-center justify-center gap-2 mt-2 bg-neutral-200 hover:bg-neutral-300 text-neutral-600 border border-neutral-300 cursor-not-allowed"
+              className="w-full font-bold text-xs py-3.5 rounded-full transition-all shadow-sm flex items-center justify-center gap-2 mt-2 bg-[#820ad1] hover:bg-[#7208b8] active:scale-95 text-white"
             >
-              <ShieldAlert className="w-4 h-4 text-amber-600" />
-              <span>Transferência Indisponível (Limite Excedido)</span>
+              <Send className="w-4 h-4" />
+              <span>Transferir Agora</span>
             </button>
           </form>
         ) : (
